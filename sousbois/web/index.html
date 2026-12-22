@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sous-bois</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312302a'/%3E%3Ccircle cx='16' cy='13' r='8' fill='%2379cf8c'/%3E%3Cpath d='M16 14v13M7 27h18' stroke='%23ff8a4c' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Sous-bois</h1>
+  <p id="resume"></p>
+  <a id="exporter" class="bouton" href="/api/archive.zip" hidden>Exporter</a>
+  <button id="nouveau" class="principal">Nouveau <span>traitement</span></button>
+</header>
+<main>
+  <section id="vue" aria-label="Carte">
+    <div id="carte"></div>
+    <div id="legende" hidden><b></b><p></p><i></i><div><span></span><span></span></div></div>
+    <div id="couches" role="group" aria-label="Couche affichée"></div>
+  </section>
+  <aside>
+    <div role="tablist" aria-label="Résultats">
+      <button role="tab" id="t-arbres" aria-controls="p-arbres" aria-selected="true">Arbres</button>
+      <button role="tab" id="t-fiab" aria-controls="p-fiab" aria-selected="false" tabindex="-1">Fiabilité</button>
+    </div>
+    <div role="tabpanel" id="p-arbres" aria-labelledby="t-arbres">
+      <section id="fiche" hidden>
+        <h2></h2>
+        <canvas role="img"></canvas>
+        <p id="detail"></p>
+      </section>
+      <section>
+        <h3 id="compte"></h3>
+        <div id="histo" role="group" aria-label="Filtrer par hauteur"></div>
+        <p id="aide-histo" class="doux">Hauteur en mètres. Une barre filtre la carte et la liste.</p>
+      </section>
+      <section>
+        <label class="tri">Trier par <select id="tri"><option value="h">hauteur</option><option value="s">surface du houppier</option></select></label>
+        <ul id="liste"></ul>
+        <p id="reste" class="doux"></p>
+      </section>
+    </div>
+    <div role="tabpanel" id="p-fiab" aria-labelledby="t-fiab" hidden></div>
+  </aside>
+</main>
+<dialog id="dialogue" aria-labelledby="titre-dialogue">
+  <form id="form" novalidate>
+    <h2 id="titre-dialogue">Nouveau traitement</h2>
+    <fieldset class="segments"><legend>Données</legend>
+      <label><input type="radio" name="source" value="fichiers" checked><span>Mes dalles</span></label>
+      <label><input type="radio" name="source" value="demo"><span>Extrait de démonstration</span></label>
+      <label id="opt-dossier" hidden><input type="radio" name="source" value="dossier"><span>Dossier du serveur</span></label>
+    </fieldset>
+    <div id="depot"><label><input type="file" id="fichiers" accept=".las,.laz" multiple><b>Déposez vos dalles LAS ou LAZ ici</b><span class="doux">ou cliquez pour les choisir</span></label><ul id="choisis"></ul></div>
+    <label class="ligne"><span><b>Résolution</b><small class="doux">Plus fin, donc plus lent</small></span>
+      <select name="pas"><option value="0.25">0,25 m</option><option value="0.5" selected>0,5 m</option><option value="1">1 m</option><option value="2">2 m</option></select></label>
+    <label class="ligne"><span><b>Hauteur minimale d'un arbre</b><small class="doux">En mètres. En dessous, la végétation est ignorée</small></span>
+      <input type="number" name="hauteur_min" value="3" min="1" max="30" step="0.5" inputmode="decimal"></label>
+    <label class="ligne"><span><b>Dalles en parallèle</b><small class="doux">Environ 3,5 Go de mémoire par dalle de 1 km² à 0,5 m</small></span>
+      <input type="number" name="processus" value="1" min="1" max="64"></label>
+    <p id="erreur" role="alert"></p>
+    <div class="actions"><button type="button" id="fermer">Annuler</button><button class="principal">Lancer le traitement</button></div>
+  </form>
+  <div id="avance" hidden><h2>Traitement en cours</h2><progress id="barre"></progress><p id="etape" aria-live="polite"></p></div>
+</dialog>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

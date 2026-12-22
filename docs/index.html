@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sous-bois LiDAR HD</title>
+<meta name="claude:search" content="Démo interactive d'un projet de traitement LiDAR HD. On fait tourner un nuage de points réel en 3D, on retire arbres et bâtiments pour voir le sol, on trace une coupe du terrain et on lit les mesures de qualité. Page vert sombre et orange, étude de cas de portfolio, visionneuse de nuage de points.">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f3,#0d1c18);--ink:light-dark(#14241f,#e9f0ea);--soft:light-dark(#4c5f57,#a9bbb1);--band:light-dark(#e2eadc,#152a24);--line:light-dark(#c3d0c2,#2c463d);--hot:light-dark(#c2410c,#ff8a4c);--bar:light-dark(#5f8f6d,#6fae83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Familjen Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(32px,5vw,68px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;cursor:pointer}
+:focus-visible{outline:3px solid #ff8a4c;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hero{background:#12302a;color:#f2f5ec;color-scheme:dark}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(20px,3vw,44px);align-items:center}
+.hero p{color:#c9d8cd;margin:18px 0 24px}
+.vue{position:relative}.vue canvas{display:block;width:100%;height:clamp(340px,60vh,600px);touch-action:pan-y;cursor:grab;border-radius:12px;background:#0b211c}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}.zoom button{width:44px;padding:0;background:#f2f5ec;color:#12302a;border:0;font-size:20px}
+.choix{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.choix button{background:none;color:#f2f5ec;border:1.5px solid #6d8a7d}.choix button[aria-pressed=true]{background:#ff8a4c;border-color:#ff8a4c;color:#1b130d}
+.hero label{display:block;font-weight:600}.hero input{width:100%;height:44px;accent-color:#ff8a4c;margin:0}
+.cle{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:14px}.cle span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px}
+@media(max-width:860px){.hero .in{grid-template-columns:minmax(0,1fr)}.vue{order:-1}.vue canvas{height:44vh}}
+</style>
+<section class="hero band"><div class="in">
+<div><h1>Le sol caché sous les arbres et les toits</h1>
+<p>276 547 points mesurés par avion sur un hectare de ville, tirés du LiDAR HD de l'IGN. Retirez ce qui dépasse du sol pour voir le terrain que l'application reconstruit.</p>
+<div class="choix" id="choix"><button data-m="tout" aria-pressed="true">Tout</button><button data-m="arbres">Sans les arbres</button><button data-m="sol">Sol nu</button></div>
+<label for="coupeH">Garder les points jusqu'à <output id="hv">20 m</output> du sol</label><input type="range" id="coupeH" min="0" max="20" step="0.5" value="20">
+<div class="cle"><span style="--c:#e6c48a">sol mesuré</span><span style="--c:#ff8a4c">sol reconstruit</span><span style="--c:#79cf8c">végétation</span><span style="--c:#f1efe9">bâtiment</span><span style="--c:#8fa7b5">autre</span></div></div>
+<div class="vue"><canvas id="gl" tabindex="0" aria-label="Nuage de points en 3D, à faire tourner à la souris ou avec les flèches"></canvas><div class="zoom"><button id="moins" aria-label="Reculer">−</button><button id="plus" aria-label="Approcher">+</button></div></div>
+</div></section>
+
+<style>
+.coupe{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,3vw,40px);margin-top:26px;align-items:start}
+.coupe canvas{display:block;width:100%;border-radius:10px}#plan{aspect-ratio:1;touch-action:none;cursor:crosshair}#profil{height:clamp(300px,36vw,400px);background:#0b211c}
+.coupe small{display:block;margin-top:8px;font-size:14px;color:var(--soft)}
+@media(max-width:760px){.coupe{grid-template-columns:minmax(0,1fr)}#plan{max-width:420px}}
+</style>
+<section class="band"><div class="in"><h2>Tracez une coupe où vous voulez</h2>
+<p style="margin-top:12px;color:var(--soft)">Déplacez les deux poignées sur le plan. La coupe montre les vrais points à moins de 75 cm du trait, et la ligne orange suit le terrain calculé, même sous un toit.</p>
+<div class="coupe"><div><canvas id="plan" tabindex="0" aria-label="Plan de la zone avec le trait de coupe"></canvas><small>Cercles : les 57 arbres et arbustes détectés, à la taille de leur houppier.</small></div>
+<div><canvas id="profil" role="img" aria-label="Profil en coupe des points et du terrain"></canvas><small id="lecture"></small></div></div>
+</div></section>
+
+<style>
+.mes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:30px}
+.mes b{display:block;font:600 clamp(44px,6vw,68px)/1 "Familjen Grotesk",sans-serif;margin-bottom:10px}.mes b.h{color:var(--hot)}
+.mes p{font-size:15px;color:var(--soft);margin-top:8px}
+.barres{margin-top:16px;font-size:14px}.barres div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4em;gap:8px;align-items:center;margin:6px 0}.barres i{height:14px;background:var(--bar);border-radius:3px;min-width:2px}.barres .h i{background:var(--hot)}
+@media(max-width:860px){.mes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:var(--band)"><div class="in"><h2>Chaque résultat dit s'il est fiable</h2>
+<div class="mes">
+<div><b>6,2 cm</b><h3>d'erreur là où le sol manque</h3><p>On cache des blocs de 5 m de sol, on recalcule, on compare. C'est l'écart quadratique moyen, sans donnée externe.</p><div class="barres"><div><span>points isolés</span><i style="width:48%"></i><span>3,0 cm</span></div><div class="h"><span>blocs de 5 m</span><i style="width:100%"></i><span>6,2 cm</span></div></div></div>
+<div><b class="h">17 → 0 cm</b><h3>de marche entre deux dalles</h3><p>Chaque dalle emprunte une bande de points à ses voisines. Écart maximal avec un calcul d'un seul bloc :</p><div class="barres"><div class="h"><span>sans marge</span><i style="width:100%"></i><span>17,0 cm</span></div><div><span>marge 5 m</span><i style="width:44%"></i><span>7,5 cm</span></div><div><span>marge 25 m</span><i style="width:0"></i><span>0 cm</span></div></div></div>
+<div><b>86 %</b><h3>du terrain à moins de 2 m d'une mesure</h3><p>Le reste, surtout sous les bâtiments, est extrapolé. L'application livre cette distance sous forme de carte, pour savoir où ne pas s'y fier.</p></div>
+</div></div></section>
+
+<style>
+.v{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,5vw,72px);margin-top:28px}
+.v ul{list-style:none;margin:14px 0 0;padding:0}.v li{padding:11px 0;border-top:1px solid var(--line)}
+@media(max-width:760px){.v{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="in"><h2>De l'outil de stage au projet personnel</h2>
+<div class="v"><div><h3>En stage, au Parc naturel régional Oise-Pays de France</h3><ul>
+<li>1 428 dalles IGN, environ 280 Go, rendues lisibles dans QGIS</li><li>De 62 à 9 secondes par dalle avec 8 processus en parallèle</li><li>Interface Streamlit et Docker, pour que les agents relancent seuls</li><li>Contrôle sur 12 dalles face à la BD ALTI : 15 à 25 cm d'écart</li></ul></div>
+<div><h3>Cette version personnelle, réécrite de zéro</h3><ul>
+<li>Inventaire des arbres : position, hauteur, houppier, au format GeoPackage</li><li>Raccords propres entre dalles et carte de confiance du terrain</li><li>Reprise après coupure : seules les dalles modifiées sont recalculées</li><li>Un fichier abîmé est signalé sans arrêter le lot</li><li>Interface web (FastAPI) : carte, fiche et silhouette de chaque arbre</li><li>Rasters COG, mosaïque VRT et 14 tests automatiques</li></ul></div></div>
+<p style="margin-top:26px;color:var(--soft)">Les deux contrôles d'altitude ne se comparent pas : ni la même zone, ni la même référence.</p>
+</div></section>
+
+<section class="band" style="background:#12302a;color:#f2f5ec"><div class="in"><h2>Ce que l'outil ne sait pas encore faire</h2>
+<p style="margin-top:14px;color:#c9d8cd">Les arbres détectés n'ont pas été comparés à un relevé de terrain : seule une forêt fabriquée, aux positions connues, a servi de vérification. Il compte aussi des arbustes et des haies, et ne reconnaît pas les espèces. Tout repose sur le classement des points fait par l'IGN.</p>
+<p style="margin-top:28px"><b>Mohamed Dieng</b>, élève-ingénieur en intelligence artificielle et données. <a href="https://mdieng158.github.io/candidature/">Portfolio</a> · <a href="https://github.com/MDIENG158">GitHub</a> · <a href="https://www.linkedin.com/in/mohamed-dieng-9a7aa5303/">LinkedIn</a></p>
+<p style="margin-top:14px;font-size:14px;color:#c9d8cd">Données : LiDAR HD © IGN, Licence Ouverte 2.0, extrait publié dans le dépôt IGNF/ign-pdal-tools.</p></div></section>
+
+<script src="donnees.js"></script>
+<script>{
+const D=window.DEMO,$=i=>document.getElementById(i);
+const dec=(s,T)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+const P=dec(D.xyz,Uint16Array),H=dec(D.h,Uint16Array),G=dec(D.g,Uint8Array),M=dec(D.mnt,Uint16Array),T=dec(D.trou,Uint8Array),O=dec(D.ombre,Uint8Array),N=D.grille,L=D.cote;
+const COL=[[230,196,138],[121,207,140],[241,239,233],[143,167,181],[255,138,76]];
+const fr=(v,n=1)=>v.toFixed(n).replace('.',',');
+
+// ---- vue 3D
+let extra=[];for(let i=0;i<N*N;i++)if(T[i])extra.push(i);
+const nb=D.n+extra.length,buf=new Float32Array(nb*5);
+for(let i=0;i<D.n;i++)buf.set([P[i*3]/100-L/2,P[i*3+1]/100-L/2,P[i*3+2]/100,H[i]/100,G[i]],i*5);
+extra.forEach((c,k)=>buf.set([(c%N+.5)*L/N-L/2,L/2-((c/N|0)+.5)*L/N,M[c]/100,0,4],(D.n+k)*5));
+const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true});
+let az=-.75,el=.62,zo=1.08,hmax=20,mode='tout',due=0;
+if(gl){
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec2 q;uniform vec4 v;uniform vec4 o;uniform vec3 k[5];uniform float d;varying vec3 c;
+ void main(){vec3 a=vec3(p.xy,p.z-6.);float s=sin(v.x),t=cos(v.x);a.xy=vec2(t*a.x-s*a.y,s*a.x+t*a.y);
+ float e=sin(v.y),f=cos(v.y);float up=a.z*f+a.y*e,de=a.y*f-a.z*e;float w=v.z+de;
+ bool ko=q.x>o.x&&q.y>.5&&q.y<3.5;if(o.y>.5&&q.y>.5&&q.y<1.5)ko=true;if(q.y>3.5&&o.z<.5)ko=true;
+ gl_Position=ko?vec4(2.,2.,2.,1.):vec4(a.x*2.4/v.w,up*2.4+w*.13,w*.9-8.,w);gl_PointSize=(q.y>3.5?430.:240.)*d/w;
+ int i=int(q.y+.5);vec3 r=i==0?k[0]:i==1?k[1]:i==2?k[2]:i==3?k[3]:k[4];
+ c=r*(q.y<.5||q.y>3.5?.62+p.z*.045:(q.y>1.5&&q.y<2.5?.5+min(q.x,14.)*.028:.55+min(q.x,12.)*.04));}`));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 c;void main(){vec2 u=gl_PointCoord-.5;if(dot(u,u)>.25)discard;gl_FragColor=vec4(c,1.);}'));
+ gl.linkProgram(pr);gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);
+ [['p',3,0],['q',2,12]].forEach(([n,s,o])=>{const a=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,s,gl.FLOAT,false,20,o)});
+ const U=n=>gl.getUniformLocation(pr,n);gl.uniform3fv(U('k[0]'),COL.flat().map(v=>v/255));gl.enable(gl.DEPTH_TEST);gl.clearColor(.043,.129,.11,1);
+ var draw3=()=>{due=0;const r=Math.min(devicePixelRatio||1,2),w=cv.clientWidth*r|0,h=cv.clientHeight*r|0;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}
+  gl.viewport(0,0,w,h);gl.clear(16640);const asp=w/h;gl.uniform4f(U('v'),az,el,150/zo*Math.max(1,1.35/asp),asp);gl.uniform4f(U('o'),hmax,mode=='arbres'?1:0,mode=='sol'||hmax==0?1:0,0);gl.uniform1f(U('d'),h/420);gl.drawArrays(gl.POINTS,0,nb)};
+}else cv.replaceWith(Object.assign(document.createElement('p'),{textContent:"Ce navigateur n'affiche pas la 3D. La coupe ci-dessous fonctionne quand même."}));
+const go=()=>{if(gl&&!due)due=requestAnimationFrame(draw3)};
+const regle=(m,h)=>{mode=m;hmax=h;$('coupeH').value=h;$('hv').textContent=fr(h,h%1?1:0)+' m';document.querySelectorAll('#choix button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));go()};
+$('choix').onclick=e=>{const m=e.target.dataset.m;if(m)regle(m,m=='sol'?0:20)};
+$('coupeH').oninput=e=>{const h=+e.target.value;regle(h==0?'sol':mode=='sol'?'tout':mode,h)};
+const zoom=f=>{zo=Math.min(4,Math.max(.6,zo*f));go()};$('plus').onclick=()=>zoom(1.25);$('moins').onclick=()=>zoom(.8);
+const tourne=(a,b)=>{az+=a;el=Math.min(1.5,Math.max(.12,el+b));go()};let g0=null;
+cv.onpointerdown=e=>{g0=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(g0){tourne((e.clientX-g0[0])*.007,(e.clientY-g0[1])*.005);g0=[e.clientX,e.clientY]}};
+cv.onpointerup=cv.onpointercancel=()=>g0=null;
+cv.onkeydown=e=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){tourne(...k);e.preventDefault()}};
+
+// ---- plan et coupe
+const plan=$('plan'),pro=$('profil'),fond=document.createElement('canvas');fond.width=fond.height=N;
+{const x=fond.getContext('2d'),im=x.createImageData(N,N);for(let i=0;i<N*N;i++){const v=O[i];im.data.set([v*.82,v*.93,v*.86,255],i*4)}x.putImageData(im,0,0)}
+let A=[22,34],B=[92,96],tenu=null;
+const prep=c=>{const r=Math.min(devicePixelRatio||1,2),w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const x=c.getContext('2d');x.scale(r,r);x.font='13px Inter,sans-serif';return[x,w,h]};
+const zsol=(x,y)=>M[Math.min(N-1,Math.max(0,(L-y)/L*N|0))*N+Math.min(N-1,Math.max(0,x/L*N|0))]/100;
+function trace(){
+ {const[x,w]=prep(plan),k=w/L;x.drawImage(fond,0,0,w,w);x.strokeStyle='#1c7a43';x.lineWidth=1.5;
+ for(const[a,b,,c]of D.arbres){x.beginPath();x.arc(a*k,w-b*k,Math.sqrt(c/Math.PI)*k,0,7);x.stroke()}
+ x.strokeStyle='#d9480f';x.lineWidth=3;x.beginPath();x.moveTo(A[0]*k,w-A[1]*k);x.lineTo(B[0]*k,w-B[1]*k);x.stroke();
+ [[A,'A'],[B,'B']].forEach(([p,t])=>{x.fillStyle='#d9480f';x.beginPath();x.arc(p[0]*k,w-p[1]*k,12,0,7);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(t,p[0]*k,w-p[1]*k+5)})}
+ const[x,w,h]=prep(pro),dx=B[0]-A[0],dy=B[1]-A[1],lo=Math.hypot(dx,dy)||1,ux=dx/lo,uy=dy/lo,pts=[];let zmin=1e9,zmax=-1e9,hm=0;
+ for(let i=0;i<D.n;i++){const px=P[i*3]/100-A[0],py=P[i*3+1]/100-A[1];if(Math.abs(px*uy-py*ux)>.75)continue;const s=px*ux+py*uy;if(s<0||s>lo)continue;const z=P[i*3+2]/100;pts.push([s,z,G[i]]);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);hm=Math.max(hm,H[i]/100)}
+ const li=[];for(let s=0;s<=lo;s+=.4){const z=zsol(A[0]+ux*s,A[1]+uy*s);li.push([s,z]);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z)}
+ zmin=Math.floor(zmin-1);zmax=Math.max(zmin+10,Math.ceil(zmax+1));const l=46,b=h-30,X=s=>l+s/lo*(w-l-16),Y=z=>b-(z-zmin)/(zmax-zmin)*(b-30);
+ x.fillStyle='#c9d8cd';x.strokeStyle='#24443b';x.textAlign='right';const pz=zmax-zmin>16?5:2;
+ for(let z=Math.ceil(zmin/pz)*pz;z<=zmax;z+=pz){x.beginPath();x.moveTo(l,Y(z));x.lineTo(w-16,Y(z));x.stroke();x.fillText(Math.round(z+D.z0)+' m',l-6,Y(z)+4)}
+ for(const[s,z,g]of pts){x.fillStyle=`rgb(${COL[g]})`;x.fillRect(X(s)-1,Y(z)-1,2,2)}
+ x.strokeStyle='#ff8a4c';x.lineWidth=2.5;x.beginPath();li.forEach(([s,z],i)=>x[i?'lineTo':'moveTo'](X(s),Y(z)));x.stroke();
+ x.fillStyle='#f2f5ec';x.textAlign='left';x.fillText('A',l,h-9);x.textAlign='right';x.fillText('B, '+fr(lo,0)+' m plus loin',w-16,h-9);
+ $('lecture').textContent=`${pts.length.toLocaleString('fr-FR')} points sur cette coupe. Le plus haut est à ${fr(hm)} m du sol.`;
+}
+const pos=e=>{const r=plan.getBoundingClientRect(),c=v=>Math.min(L-1,Math.max(1,v));return[c((e.clientX-r.left)/r.width*L),c(L-(e.clientY-r.top)/r.height*L)]};
+plan.onpointerdown=e=>{const p=pos(e),d=q=>Math.hypot(p[0]-q[0],p[1]-q[1]);tenu=d(A)<d(B)?A:B;plan.setPointerCapture(e.pointerId);[tenu[0],tenu[1]]=p;trace()};
+plan.onpointermove=e=>{if(tenu){[tenu[0],tenu[1]]=pos(e);trace()}};plan.onpointerup=plan.onpointercancel=()=>tenu=null;
+plan.onkeydown=e=>{const k={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,2],ArrowDown:[0,-2]}[e.key],q=e.shiftKey?B:A;if(k){[0,1].forEach(i=>q[i]=Math.min(L-1,Math.max(1,q[i]+k[i])));trace();e.preventDefault()}};
+const ro=new ResizeObserver(()=>{go();trace()});ro.observe(document.body);
+}</script></body></html>
